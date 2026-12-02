@@ -43,7 +43,7 @@ run_pair() {
     local result_dir=$OUTDIR/$tag
     mkdir -p "$result_dir/gem5"
     local command=(build/X86/gem5.opt --outdir="$result_dir/gem5"
-        --debug-flags=MrResc,RdmaEngine,HanGuRnic
+        --debug-flags=MrResc,RdmaEngine,HanGuRnic,Auth,CxtResc
         configs/example/rdma/hangu_rnic_se.py
         --cpu-type TimingSimpleCPU --cpu-clock 2GHz --num-cpus 1 --node-num 4
         --ethernet-linkspeed 100Gbps --ethernet-linkdelay 10us
@@ -65,6 +65,18 @@ run_pair() {
         --switch-stats
         --packet-trace-prefix "$result_dir/rocev2"
         --abs-max-tick "$MAX_TICKS")
+    if [[ ${ENABLE_AUTH:-0} == 1 ]]; then
+        command+=(--rnic-enable-auth --rnic-auth-config "$AUTH_CONFIG")
+    fi
+    if [[ ${ENABLE_AUTH_TIMING:-0} == 1 ]]; then
+        command+=(--rnic-enable-auth-timing)
+    fi
+    if [[ -n ${AUTH_TRACE:-} ]]; then
+        command+=(--rnic-auth-trace "$AUTH_TRACE")
+    fi
+    if [[ -n ${CQ_CAPACITY:-} ]]; then
+        command+=(--cq-capacity "$CQ_CAPACITY")
+    fi
     if [[ ${ENABLE_ECN:-0} == 1 ]]; then
         command+=(--switch-enable-ecn --rnic-enable-cnp)
     fi
@@ -156,6 +168,9 @@ run_pair() {
         "$CASE_NAME" "$VERSION" "$operation" "$protect_mode" "$wr_num" \
         "$SWITCH_NUM" "$FABRIC_SPEED" "$SWITCH_LINK_SPEED" "$SWITCH_LINK_DELAY" \
         "$BUFFER_SIZE" > "$result_dir/run.yaml"
+    printf 'enable_auth=%s\nenable_auth_timing=%s\nauth_config=%s\nauth_trace=%s\ncq_capacity=%s\n' \
+        "${ENABLE_AUTH:-0}" "${ENABLE_AUTH_TIMING:-0}" "${AUTH_CONFIG:-}" \
+        "${AUTH_TRACE:-}" "${CQ_CAPACITY:-128}" >> "$result_dir/run.yaml"
     git status --short > "$result_dir/source-status.txt"
     git diff > "$result_dir/local-changes.patch"
     "${command[@]}" 2>&1 | tee "$result_dir/simulation.log"
@@ -168,7 +183,7 @@ run_fanin() {
     local result_dir=$OUTDIR/$tag
     mkdir -p "$result_dir/gem5"
     local command=(build/X86/gem5.opt --outdir="$result_dir/gem5"
-        --debug-flags=MrResc,RdmaEngine,HanGuRnic
+        --debug-flags=MrResc,RdmaEngine,HanGuRnic,Auth,CxtResc
         configs/example/rdma/hangu_rnic_se.py
         --cpu-type TimingSimpleCPU --cpu-clock 2GHz --num-cpus 1 --node-num 4
         --ethernet-linkspeed 100Gbps --ethernet-linkdelay 10us
@@ -190,6 +205,18 @@ run_fanin() {
         --switch-stats
         --packet-trace-prefix "$result_dir/rocev2"
         --abs-max-tick "$MAX_TICKS")
+    if [[ ${ENABLE_AUTH:-0} == 1 ]]; then
+        command+=(--rnic-enable-auth --rnic-auth-config "$AUTH_CONFIG")
+    fi
+    if [[ ${ENABLE_AUTH_TIMING:-0} == 1 ]]; then
+        command+=(--rnic-enable-auth-timing)
+    fi
+    if [[ -n ${AUTH_TRACE:-} ]]; then
+        command+=(--rnic-auth-trace "$AUTH_TRACE")
+    fi
+    if [[ -n ${CQ_CAPACITY:-} ]]; then
+        command+=(--cq-capacity "$CQ_CAPACITY")
+    fi
     if [[ ${ENABLE_ECN:-0} == 1 ]]; then
         command+=(--switch-enable-ecn --rnic-enable-cnp)
     fi
@@ -281,6 +308,9 @@ run_fanin() {
         "$CASE_NAME" "$VERSION" "$op_mode" "$protect_mode" "$wr_num" \
         "$SWITCH_NUM" "$FABRIC_SPEED" "$SWITCH_LINK_SPEED" "$SWITCH_LINK_DELAY" \
         "$BUFFER_SIZE" > "$result_dir/run.yaml"
+    printf 'enable_auth=%s\nenable_auth_timing=%s\nauth_config=%s\nauth_trace=%s\ncq_capacity=%s\n' \
+        "${ENABLE_AUTH:-0}" "${ENABLE_AUTH_TIMING:-0}" "${AUTH_CONFIG:-}" \
+        "${AUTH_TRACE:-}" "${CQ_CAPACITY:-128}" >> "$result_dir/run.yaml"
     git status --short > "$result_dir/source-status.txt"
     git diff > "$result_dir/local-changes.patch"
     "${command[@]}" 2>&1 | tee "$result_dir/simulation.log"
@@ -316,6 +346,7 @@ case "$CASE_NAME" in
     p08read) run_fanin read-response 91 "${DCQCN_D08_WR_NUM:-50}" 1 ;;
     ms07) run_fanin priority 57 "${DCQCN_D08_WR_NUM:-0}" 57 ;;
     ms08send) run_pair 0 46 0 send-recv ;;
+    auth-matrix) run_fanin auth-matrix "${AUTH_MATRIX_MODE:-100}" 0 "${AUTH_MATRIX_OP_MODE:-1}" ;;
     ms08reset) run_pair 0 47 0 merge-reset ;;
     *) echo "Usage: $0 [all|s01|s02|s03|s04|s05|s06|s07|s08|e01|e04|e05|e06|e07|e08|e09|d08|ms07|ms08send|ms08reset]" >&2; exit 2 ;;
 esac

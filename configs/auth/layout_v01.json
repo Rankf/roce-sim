@@ -1,0 +1,185 @@
+{
+  "schema": "auth-packed-layout-v1",
+  "name": "F-functional-v01",
+  "clock": "inherit_frozen_rnic",
+  "architecture": {
+    "cache_sets": 128,
+    "cache_ways": 4,
+    "cache_index": "mix(subject_tenant,subject_id,subject_incarnation,object_id,object_generation) mod cache_sets",
+    "replacement": "invalid_first_then_approximate_lru",
+    "version_banks": 4,
+    "read_ports_per_bank": 1,
+    "write_ports_per_bank": 1,
+    "sram_read_cycles": 2,
+    "max_grant_depth": 4,
+    "metadata_path": "shared_timing_memory"
+  },
+  "classes": [
+    {
+      "name": "permission_cache_slot",
+      "slots": 512,
+      "sram": true,
+      "fields": {
+        "valid": 1,
+        "subject_tenant": 32,
+        "subject_id": 32,
+        "subject_incarnation": 64,
+        "object_id": 32,
+        "object_generation": 64,
+        "offset": 64,
+        "length": 64,
+        "operations": 8,
+        "grant_id": 64,
+        "grant_incarnation": 64,
+        "dependencies": 512,
+        "dependency_depth": 3,
+        "native_mapping_incarnation": 64,
+        "replacement_state": 8
+      }
+    },
+    {
+      "name": "version_directory_slot",
+      "slots": 8192,
+      "sram": true,
+      "fields": {
+        "incarnation": 48,
+        "state": 8,
+        "type": 8,
+        "generation": 64
+      }
+    },
+    {
+      "name": "pending_admission_slot",
+      "slots": 64,
+      "sram": true,
+      "fields": {
+        "session_local_qpn": 32,
+        "session_peer_qpn": 32,
+        "qp_generation": 64,
+        "subject_tenant": 32,
+        "subject_id": 32,
+        "subject_incarnation": 64,
+        "object_id": 32,
+        "object_generation": 64,
+        "logical_op": 8,
+        "address": 64,
+        "length": 64,
+        "grant_id": 64,
+        "grant_incarnation": 64,
+        "dependencies": 512,
+        "dependency_depth": 3,
+        "state": 8,
+        "native_mapping_incarnation": 64,
+        "local_sequence": 16
+      }
+    },
+    {
+      "name": "metadata_miss_slot",
+      "slots": 32,
+      "sram": true,
+      "fields": {
+        "operation_id": 64,
+        "request_key": 256,
+        "metadata_address": 64,
+        "state": 8,
+        "retry": 16,
+        "return_queue": 16
+      }
+    },
+    {
+      "name": "inflight_operation_slot",
+      "slots": 256,
+      "sram": true,
+      "fields": {
+        "operation_id": 64,
+        "session": 128,
+        "subject": 128,
+        "object": 96,
+        "grant": 128,
+        "dependencies": 512,
+        "dependency_depth": 3,
+        "address": 64,
+        "length": 64,
+        "bytes_done": 32,
+        "native_mapping_incarnation": 64,
+        "references": 16,
+        "state": 8
+      }
+    },
+    {
+      "name": "management_queue_slot",
+      "slots": 32,
+      "sram": true,
+      "fields": {
+        "command": 8,
+        "grant": 128,
+        "subject": 128,
+        "object": 96,
+        "descriptor": 64,
+        "parent": 128,
+        "flags": 16,
+        "payload": 64
+      }
+    },
+    {
+      "name": "update_fence_slot",
+      "slots": 8,
+      "sram": true,
+      "fields": {
+        "grant": 128,
+        "dependencies": 512,
+        "dependency_depth": 3,
+        "scan_index": 16,
+        "flags": 8
+      }
+    },
+    {
+      "name": "descriptor_index_slot",
+      "slots": 512,
+      "sram": true,
+      "fields": {
+        "descriptor_id": 64,
+        "table_address": 64,
+        "interval_count": 16,
+        "reference_count": 32
+      }
+    },
+    {
+      "name": "native_binding_slot",
+      "slots": 256,
+      "sram": true,
+      "fields": {
+        "session": 128,
+        "subject": 128,
+        "object": 96,
+        "native_mapping_incarnation": 64,
+        "state": 8
+      }
+    },
+    {
+      "name": "offchip_grant_record",
+      "slots": 3072,
+      "sram": false,
+      "fields": {
+        "grant_id": 64,
+        "incarnation": 64,
+        "holder": 128,
+        "object": 96,
+        "descriptor": 64,
+        "parent": 128,
+        "delegable": 1,
+        "active": 1
+      }
+    },
+    {
+      "name": "offchip_descriptor_interval",
+      "slots": 1024,
+      "sram": false,
+      "fields": {
+        "offset": 64,
+        "length": 64,
+        "operations": 8
+      }
+    }
+  ]
+}

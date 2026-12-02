@@ -1,81 +1,65 @@
 # 当前完整版本与新聊天交接
 
-## 项目与唯一基线
+## 唯一工程基线
 
 - 工作目录：任意克隆位置；脚本以自身位置推导仓库根目录。
 - 主线：csRNA + gem5 Timing RNIC 的 RoCEv2 仿真环境。
 - 上游提交：`5270d51c584055fb21f05602d624c2bcfb4184c7`。
-- 当前只保留 csRNA；JingZhao、旧实验、旧阶段快照和废弃补丁已清理。
-- 最新完整交付为 **DCQCN 时间＋字节双触发恢复配置（BR01—BR08）**。这是独立可选配置；冻结的时间触发 DCQCN 仍为默认。双交换机 MS01—MS10、RX01—RX10 及此前能力均包含在当前版本中。
+- 完整源码补丁：`patches/csrna-rocev2-protection.patch`。
+- 当前二进制：`model/csrna/build/X86/gem5.opt`。
+- 保留旧 DCQCN、PFC、RX、MS、BR 和 RoCEv2 基线；不要用旧快照覆盖当前有意修改。
 
-## 已完成能力
+## 阶段 A：动态生命周期与资源守恒（已完成）
 
-- 双栈 RC、保护、队列、Timing DMA、多包、重传、Atomic、Type 2B MW。
-- 四 RNIC、单 EtherSwitch、有限缓冲和端口队列。
-- ECN/CNP、HPCC/Mellanox 所选配置 DCQCN 和真实出口 pacing，D01—D10 通过。
-- 真实 PFC MAC Control、优先级调度、headroom 和 DCQCN 协同，P01—P10 通过。
-- 有限 RNIC RX、零拷贝 payload、最后引用 lease 释放、DMA 压力驱动自动 Xoff/刷新/Xon，RX01—RX10 通过并保持冻结。
-- 双交换机静态转发、逐跳 PFC、链路在途计账、两类独立压力源、优先级共享路径、接收角色/Reset、CE 跨跳保持和 DCQCN 协同，MS01—MS10 通过。
-- 可选 DCQCN 时间＋字节双触发恢复、真实发送计账、T/BC 独立阶段、降速重置、QP 生命周期及 PFC/pacing 协同，BR01—BR08 通过；默认配置保持时间触发。
-- 最新 E10 既有回归为 144 项 PASS；它仍包含在 ECN 基线的 167 项不同 PASS 中，不重复累加。
-- 未覆盖：超过两台交换机的任意拓扑、标准 verbs 接入、独立实现互操作及文档列出的其他边界。
+- CQ 停滞根因：host poll 已释放 CQE，但设备未收到释放通知，`postCompletion` 把历史累计数当成当前占用，在默认 128 容量后误关 CQ。现在仅在实际 poll 到 CQE 时通过 `HGKFD_IOC_POLL_CQ` 释放；空轮询不触发 ioctl。
+- 同步 Deny 根因：`authorizeRequest()` 曾把同步 `SubmitResult::Denied` 错误返回 Wait，绕过 NAK、错误退休和目标 Read credit 释放。现在直接进入既有拒绝路径。
+- 原 200 次单 QP 动态 Read 已通过，结束点 CQ、DMA、授权和 Read credit 均为 0。
+- 最新 512 次四轮动态压测：Read/Write 均为 507 成功、5 个撤销期失败、0 未完成；每轮 revoke/drain/install 和结束点的 live、pending、miss、fence、DMA、CQ、Read credit 均为 0。
+- 撤销期 NAK 返回非致命错误 CQE，不重置 QP，后续 WR 在新授权下继续。
+- poll ioctl 没有独立硬件 Timing 延迟参数，但 guest ioctl 与 `write_cmd()` 等待指令会消耗 gem5 时间。
+- 证据：`results/auth/phase-a-stress-dynamic-read-512-resources.log`、`results/auth/phase-a-stress-dynamic-write-512-resources.log`。
 
-## 最新交付对应关系
+## 阶段 B：真实对象寻址（部分完成，当前暂停）
 
-- 完整源码补丁：`patches/csrna-rocev2-protection.patch`
-- 当前回归二进制：`model/csrna/build/X86/gem5.opt`
-- RX 冻结干净快照：`results/rx-rebuild/csrna/`
-- RX 冻结快照二进制：`results/rx-rebuild/csrna/build/X86/gem5.opt`
-- 二进制/补丁 SHA-256、30 文件恢复和运行验证：`results/rx-validation.txt`
-- 最新验收：`results/br-all.log`
-- 最新时间线/汇总：`results/br-timeseries.csv`、`results/br-summary.csv`
-- 最新干净快照：`results/br-rebuild/csrna/`
-- 最新恢复验证：`results/br-validation.txt`
-- MS 验收：`results/mspfc-all.log`
-- MS 时间线/汇总：`results/mspfc-joint-timeseries.csv`、`results/mspfc-summary.csv`
-- MS 干净快照与验证：`results/mspfc-rebuild/csrna/`、`results/mspfc-validation.txt`
-- RX 冻结验收：`results/rx-all.log`
-- 既有回归：`results/ecn-e10-check.log`
-- RX 时间线/汇总：`results/rx-joint-timeseries.csv`、`results/rx-summary.csv`
-- PFC 四模式：`results/pfc-four-modes.csv`、`results/pfc-joint-timeseries.csv`
-- DCQCN 对照：`results/dcqcn-d08-summary.csv`
+已冻结的真实布局与映射：
 
-源码工作区中的修改和未跟踪头文件是有意的当前交付内容；完整补丁已经过反向匹配、干净恢复、构建和实际运行检查，不要把它们当作误改清理。
+- 8 个独立 2 MiB 原生 MR，每 MR 32 个不重叠的 64 KiB 对象，共 256 个对象、16 MiB 数据区。
+- 旧 4 KiB `shared_alias` 实现与测试保留，只用于共享物理区独立授权，不用于本布局的覆盖声明。
+- 目标只根据真实报文 `(rkey, vaddr, len)`、MPT 和受保护配置选择对象，不接收测试 object id。
+- 在 MPT 后按 `(rkey, PD)` 找 MR 槽组，以 `offset >> 16` 直接索引 64 KiB 对象，再检查范围和 grant；同 MR 跨界拒绝。
+- 直接对象索引固定计 1 个 RNIC clock cycle；MPT/MTT、grant 元数据、目录和 DMA 分开建模，后续 F/S/SC 必须一致。
 
-## 保留目录说明
+已通过：
 
-`results/` 中保留的 D/P/RX/MS/BR、ECN、protect/fault/rc-state/qp/mw/ipv6/switch 目录是当前检查器的输入证据，不是旧版本。旧 ECN/DCQCN/PFC 快照已删除，保留冻结的 `rx-rebuild`、已完成的 `mspfc-rebuild` 和当前 `br-rebuild`。重复顶层日志、调试实验和临时二进制已清理。
+- U01：86/87/83 次，合计 256 次，全部成功，256 对象和 8 个 guard 校验为 0 错误。
+- U04：2048 次覆盖预热（666/691/691），随后 4096 次测量（1382/1383/1331），全部成功且校验为 0 错误。
+- H04：2048 次覆盖预热，随后 8192 次测量（2765/2765/2662），全部成功且校验为 0 错误。
+- 预热不计入测量窗口；测量集合分别统计主体、对象、grant 和分布。
+- 80 个主体、256 个 `native_segment` 对象、3072 条授权由真实 probe 生成，并经 C++ 与 Python 独立解析。
+- 阶段 A 的 512 次 Read/Write、24 组组件容量、功能语义、Timing、集成、保护、QP、IPv6、故障和默认冒烟均已复验。
 
-## 不重跑仿真的快速验证
+当前未解决，不能宣称阶段 B 全部完成：
 
-```bash
-cd <克隆目录>
-python3 analysis/check_dcqcn.py
-python3 analysis/check_pfc.py
-python3 analysis/check_rx.py
-python3 analysis/check_mspfc.py
-python3 analysis/check_br.py
-python3 analysis/check_ecn.py e10
-sha256sum -c env/checksums.sha256
-```
+- mode=103 的 Write 负例仍有 165 个对象显示初始模式。源 payload、raddr、mrStart 和 mttIdx 已证实正确，目标授权 live=0；Write 实际落盘问题仍在定位。
+- 同 MR 跨界 80 次设备拒绝已观察到，但 Write 数据校验未通过，不能把该负例标为通过。
+- `mw-timing` 独立回归超过 20 分钟无新日志，已停止并保留为未解决项。
+- 干净恢复、最终 patch/checksum 更新和最终验收尚未完成。
 
-`results/ecn-e10-check.log` 应为 144 行且每行以 PASS 开头；`results/rx-all.log`、`results/pfc-all.log`、`results/mspfc-all.log` 各应为 10 行 PASS，`results/br-all.log` 应为 8 行 PASS；`results/dcqcn-all.log` 覆盖 D01—D10。
+## 关键文件
 
-## 完整重跑
+- 对象与授权模型：`model/csrna/src/dev/rdma/auth_types.hh`、`auth_store.hh/.cc`。
+- Timing F：`auth_engine.hh/.cc`、`auth_metadata.hh/.cc`。
+- RNIC 最终准入、同步拒绝、CQ/DMA/Read 账本：`model/csrna/src/dev/rdma/hangu_rnic.cc`、`hangu_rnic.hh`。
+- KFD poll 与 ICM 映射：`model/csrna/src/dev/rdma/hangu_driver.cc`、`kfd_ioctl.h`。
+- guest poll/MR/矩阵：`model/csrna/tests/test-progs/hangu-rnic/src/libhgrnic.c`、`librdma.c`、`librdma.h`、`server.c`、`client.c`。
+- 配置生成与独立检查：`analysis/auth_full_config.py`、`analysis/auth_oracle.py`、`analysis/check_auth_matrix.py`、`analysis/check_phase_a.py`。
+- 统一入口：`scripts/run_auth.sh probe`、`scripts/run_auth.sh matrix`、`scripts/run_auth.sh capacity`。
+- 设计与验收：`docs/auth_design.md`、`docs/auth_acceptance.md`。
 
-```bash
-JOBS=16 ./scripts/build_model.sh
-./scripts/run_dcqcn.sh all
-./scripts/run_pfc.sh all
-./scripts/run_rx.sh all
-./scripts/run_mspfc.sh all
-./scripts/run_br.sh all
-```
+## 后续顺序
 
-这些是长时间仿真任务，不需要在新聊天开始时重复；只有修改对应功能或证据缺失时才重跑。
+1. 先解决 mode=103 Write 落盘与 80 次跨界的联合验收，再讨论性能扩展。
+2. 单独定位 `mw-timing` 无进展问题，不把它混入授权通过结论。
+3. 完成后重跑 `probe`、`matrix`、512 动态和全量回归，再执行干净恢复、patch/checksum 更新。
 
-## 后续方向
-
-后续可转向标准 verbs 接入或独立实现互操作，保持默认时间触发 DCQCN、可选 BR 配置、RX 自动 PFC 语义和双交换机基线不变。各阶段证据分开登记，不以可选 BR 配置改写旧默认验收口径。
-
-新聊天建议首先阅读本文件和 `docs/baseline_acceptance.md`，然后明确要修改的当前模块，不需要重新盘点旧历史。
+新聊天先阅读本文件、`docs/auth_design.md` 和 `docs/auth_acceptance.md`。不要清理当前有意源码修改和未跟踪交付头文件。

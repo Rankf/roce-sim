@@ -70,6 +70,26 @@ fi
 if [[ -n ${ROCE_IP_VERSION:-} ]]; then
     COMMAND+=(--roce-ip-version "$ROCE_IP_VERSION")
 fi
+if [[ ${ENABLE_AUTH:-0} == 1 ]]; then
+    if [[ -z ${AUTH_CONFIG:-} ]]; then
+        echo "ENABLE_AUTH=1 requires AUTH_CONFIG" >&2
+        exit 2
+    fi
+    COMMAND+=(--rnic-enable-auth --rnic-auth-config "$AUTH_CONFIG")
+fi
+if [[ ${ENABLE_AUTH_TIMING:-0} == 1 ]]; then
+    if [[ ${ENABLE_AUTH:-0} != 1 ]]; then
+        echo "ENABLE_AUTH_TIMING=1 requires ENABLE_AUTH=1" >&2
+        exit 2
+    fi
+    COMMAND+=(--rnic-enable-auth-timing)
+fi
+if [[ -n ${AUTH_METADATA_BASE:-} ]]; then
+    COMMAND+=(--rnic-auth-metadata-base "$AUTH_METADATA_BASE")
+fi
+if [[ -n ${AUTH_TRACE:-} ]]; then
+    COMMAND+=(--rnic-auth-trace "$AUTH_TRACE")
+fi
 if [[ -n ${RETRANS_LIMIT:-} ]]; then
     COMMAND+=(--retrans-limit "$RETRANS_LIMIT")
 fi
@@ -106,6 +126,10 @@ printf 'model=%s\ncommit=%s\noperation=%s\ncpu=%s\nprotect_mode=%s\nfixed_wr_num
     "${ATOMIC_RESPONSE_DELAY:-0t}" "${ROCE_IP_VERSION:-4}" "${RETRANS_LIMIT:-7}" "${RNR_RETRY_LIMIT:-7}" "${CQ_CAPACITY:-128}" "${DROP_SERVER_OPCODE:-0}" "${DROP_CLIENT_OPCODE:-0}" \
     "${DROP_COUNT:-0}" "${DUPLICATE_SERVER_OPCODE:-0}" \
     "${DUPLICATE_CLIENT_OPCODE:-0}" "${PACKET_TRACE:-1}" > "$OUTDIR/run.yaml"
+printf 'enable_auth=%s\nenable_auth_timing=%s\nauth_config=%s\nauth_metadata_base=%s\n' \
+    "${ENABLE_AUTH:-0}" "${ENABLE_AUTH_TIMING:-0}" "${AUTH_CONFIG:-}" \
+    "${AUTH_METADATA_BASE:-0x8000000}" >> "$OUTDIR/run.yaml"
+printf 'auth_trace=%s\n' "${AUTH_TRACE:-}" >> "$OUTDIR/run.yaml"
 git status --short > "$OUTDIR/source-status.txt"
 git diff > "$OUTDIR/local-changes.patch"
 set -o pipefail

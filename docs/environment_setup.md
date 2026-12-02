@@ -4,7 +4,7 @@
 
 默认且仅保留 csRNA，固定上游提交为 `5270d51c584055fb21f05602d624c2bcfb4184c7`，gem5 基础版本为 20.1.0.2。
 
-仓库可克隆到任意目录，脚本以自身位置推导根目录；上游源码、gem5 构建树和实验结果均生成在仓库内。首次运行 `./scripts/setup.sh` 获取固定上游提交并应用补丁，无需兼容符号链接。
+规范工作目录为 `/mnt/volume4/roce_sim`；`/home/user/Roce_sim` 保留兼容符号链接。该卷可用空间约 1.6 TiB，RNIC 源码、gem5 构建树和实验结果均放在项目目录内。
 
 本地适配包括：
 
@@ -16,11 +16,11 @@
 项目内隔离使用 Python 3.8、SCons 3.1.2 和 six 1.16.0，不需要 Docker 或修改系统 Python。实际编译器为 GCC/G++ 9.4.0，完整版本见 `env/versions.yaml`。
 
 ```bash
-./scripts/setup.sh
+./scripts/bootstrap.sh
 JOBS=16 ./scripts/build_model.sh
 ```
 
-`env/checksums.sha256` 保存最终二进制、补丁、脚本和独立检查器摘要。修改源码后必须重新构建并更新该文件。
+`env/checksums.sha256` 保存当前二进制、补丁、脚本、独立检查器和保留摘要的摘要。修改源码后必须重新构建并更新该文件；被清理的结果目录和旧快照不属于当前清单。
 
 ## 正常运行
 
@@ -168,7 +168,7 @@ SEND、Write、Read/Atomic 请求、Read/Atomic 响应使用各 QP 的独立 pac
 
 D01—D10 分别覆盖固定速率与禁用对照、首个 CNP、周期合并、α 与 FR/AI/HAI、变长包/busy/重传、响应端与双向传输、多 QP 确定性、持续三对一、故障与生命周期、IPv6 及既有全量回归。D08 使用 10 Gbps 交换出口、512 B ECN 阈值、每流 100 WR 和最多 8 个 outstanding；对照不预设 DCQCN 必须提高所有性能指标。`results/dcqcn-d08-*/sustained/timeseries.csv` 对齐 CNP、控制状态、实际发包和交换队列，`results/dcqcn-d08-summary.csv` 分别记录实际发送速率与按唯一 PSN 去重的 goodput。
 
-RX 阶段快照保留在 `results/rx-rebuild/`，双交换机快照为 `results/mspfc-rebuild/`，可选双触发恢复快照为 `results/br-rebuild/`。旧 ECN、DCQCN 和 PFC 快照及候选模型已清理。
+旧阶段快照和完整恢复构建树已清理，不再保留 `results/rx-rebuild/`、`results/mspfc-rebuild/` 或 `results/br-rebuild/`。使用 `./scripts/setup.sh` 和当前补丁即可重新创建恢复环境；公开交付位于 https://github.com/Rankf/roce-sim。
 
 ## 单交换机 PFC 与 DCQCN 协同
 
@@ -192,7 +192,7 @@ python3 analysis/check_rx.py
 
 有限 RX 默认关闭；`ENABLE_RX_BUFFER=1` 开启共享总容量和 per-priority lease 计账，配合 `ENABLE_PFC=1` 后由 RNIC 真实接收占用自动生成 PFC。主要参数为 `RX_BUFFER_SIZE`、`RX_PFC_XOFF`、`RX_PFC_XON`、`RX_PFC_PAUSE_QUANTA`、`RX_PFC_REFRESH_INTERVAL`，压力通过既有 `DMA_DELAY`、`DMA_RETRY_COUNT` 注入。
 
-大 payload 使用零拷贝，报文 context 中的共享 lease 随最后一个真实引用释放。RNR、QP Reset、故障注入和 RX 溢出保持不同语义。RX01—RX10 覆盖计账、溢出、自动暂停恢复、交换传播、headroom、操作类型、多 QP、Reset/晚到 DMA、RNR 和双栈回归。结果见 `results/rx-summary.csv`、`results/rx-joint-timeseries.csv`、`results/rx-validation.txt`，干净快照位于 `results/rx-rebuild/`。
+大 payload 使用零拷贝，报文 context 中的共享 lease 随最后一个真实引用释放。RNR、QP Reset、故障注入和 RX 溢出保持不同语义。RX01—RX10 覆盖计账、溢出、自动暂停恢复、交换传播、headroom、操作类型、多 QP、Reset/晚到 DMA、RNR 和双栈回归。验收摘要保留为 `results/rx-validation.txt`；原汇总、时间序列和干净快照已在清理中删除，可按本命令重新生成。
 
 ## 双交换机逐跳 PFC 传播、恢复与 DCQCN 协同基线
 
@@ -205,7 +205,7 @@ python3 analysis/check_mspfc.py
 
 MS01—MS10 分别覆盖静态基本转发、逐资源守恒、纯交换链路瓶颈、D 端 DMA 压力传播、独立刷新与恢复、仅 SW2 的 headroom 负例、共享路径优先级、双向与接收角色/Reset、CE 跨跳保持和 DCQCN 协同、双栈与既有回归。纯链路瓶颈使用 10 Mbps 交换机间链路且不加 DMA 延迟；端点压力对照使用每源 1 Gbps 固定 pacing，仅 D 增加 500 µs DMA 延迟；SW1/SW2 的 Xoff 分别为 138/256 B，RC 超时为 100 ms，避免将持续暂停误判为丢包或重试耗尽。DCQCN 参数及 RX lease 语义保持原基线。
 
-结果见 `results/mspfc-all.log`、`results/mspfc-summary.csv` 和 `results/mspfc-joint-timeseries.csv`；时间序列包含 device/port/direction/priority、原始 MAC 和直接 ingress。干净恢复构建及实际运行记录见 `results/mspfc-validation.txt` 和 `results/mspfc-rebuild/`。结论仅覆盖这两台交换机和已列参数，不外推到任意多交换机拓扑。
+保留结果为 `results/mspfc-all.log`、`results/mspfc-summary.csv` 和 `results/mspfc-validation.txt`；原时间序列和干净恢复构建树已删除，可按本命令重新生成。结论仅覆盖这两台交换机和已列参数，不外推到任意多交换机拓扑。
 
 ## DCQCN 时间＋字节双触发恢复配置
 
@@ -218,7 +218,7 @@ python3 analysis/check_br.py
 
 字节计账位于真实 `sendPacket` 成功之后，范围与既有 isPaced 相同，按完整建模帧字节计算。PFC 暂停、排队、busy 和故障丢弃不计费，重传实际发送才计费。阈值等值触发，越过部分保留，同一报文可触发多个阈值。BR 代表流量使用 128 B 阈值并记录实际触发次数；默认 10 MB 参数不属于旧时间触发路径。
 
-BR01—BR08 分别覆盖默认兼容、实际发送、阈值余量、双触发状态、阶段/重置、事件与 QP 生命周期、PFC/重传/pacing、双栈与交付。结果见 `results/br-all.log`、`results/br-summary.csv`、`results/br-timeseries.csv`、`results/br-validation.txt`；干净快照位于 `results/br-rebuild/`。MS 与 BR 结果分开登记。
+BR01—BR08 分别覆盖默认兼容、实际发送、阈值余量、双触发状态、阶段/重置、事件与 QP 生命周期、PFC/重传/pacing、双栈与交付。保留结果为 `results/br-all.log`、`results/br-summary.csv` 和 `results/br-validation.txt`；原时间序列和干净快照已删除，可按本命令重新生成。MS 与 BR 结果分开登记。
 
 ## 当前结论边界
 

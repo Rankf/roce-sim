@@ -66,6 +66,19 @@ wc -l results/dcqcn-all.log results/pfc-all.log results/rx-all.log \
 - MS01—MS10 覆盖指定的双交换机拓扑；BR01—BR08 独立验收，不与 MS 混算。
 - 不声称完整覆盖所有 RC/NAK 类型、任意多交换机拓扑、标准 verbs 接入或独立 RNIC 实现互操作。
 
+## 多租户授权与当前状态
+
+当前补丁额外包含主体—对象—grant 授权、真实 Timing 元数据、撤销/Drain、CQ/DMA/Read 资源守恒、4 KiB 共享别名，以及 8×2 MiB MR 的 64 KiB 分段对象寻址。真实报文 `(rkey, vaddr, len)` 决定对象，不使用测试注入的 object id；直接索引固定为 1 个 RNIC clock cycle。
+
+```bash
+./scripts/run_auth.sh all
+./scripts/run_auth.sh probe
+./scripts/run_auth.sh matrix
+./scripts/run_auth.sh capacity
+```
+
+阶段 A 与 U01/U04/H04 已有通过记录。当前 Write 负例和 `mw-timing` 仍有未解决项，不能据此宣称全部阶段完成。具体状态、证据和后续顺序见 `docs/current_status.md`、`docs/auth_design.md` 与 `docs/auth_acceptance.md`。
+
 ## 来源与许可说明
 
 本项目基于以下工作构建：

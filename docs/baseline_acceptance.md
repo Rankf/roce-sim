@@ -1,5 +1,7 @@
 # 当前基线验收记录
 
+> 清理说明：本文是已完成阶段的验收记录，不表示完整结果目录仍存在。当前仅保留 `results/` 中的文本摘要；旧快照、pcap、完整模拟日志和恢复构建树已删除，需要时按 `docs/current_status.md` 从当前源码重新生成。公开仓库 https://github.com/Rankf/roce-sim 同样保留关键摘要。
+
 ## 验收结论
 
 当前已完成基础数据通路与保护基线，并进一步完成 RC 可靠性扩展：PSN 回绕、批量 outstanding、Sequence Error NAK、窗口回退重传、累积 ACK 和重试耗尽。B01—B08 仍只表示本文列出的限定测试范围；RC 扩展通过也不等于完整 RoCEv2 环境、全部 RC 状态机或商用 RNIC 互操作验收。
@@ -213,7 +215,7 @@ RX 回归使用 `model/csrna/build/X86/gem5.opt`，SHA-256 为 `e610beb0a3896a98
 | BR07 PFC/重传/pacing | 通过 | 暂停窗口不计账，实际重传计费，既有出口 pacing 保持 |
 | BR08 对照与交付 | 通过 | 新旧配置、IPv6、E10 144 项及冻结 PFC/RX/MS 回归、干净恢复与校验 |
 
-统一入口为 `./scripts/run_br.sh all`，独立检查为 `analysis/check_br.py`。汇总见 `results/br-all.log`、`results/br-summary.csv`、`results/br-timeseries.csv`，干净恢复见 `results/br-validation.txt` 和 `results/br-rebuild/`。结论仅覆盖所选双触发参数及已列场景，不声称与独立 RNIC 实现互操作。
+统一入口为 `./scripts/run_br.sh all`，独立检查为 `analysis/check_br.py`。保留汇总见 `results/br-all.log`、`results/br-summary.csv` 和 `results/br-validation.txt`；原时间序列和干净恢复构建树已删除。结论仅覆盖所选双触发参数及已列场景，不声称与独立 RNIC 实现互操作。
 
 ## 可复跑命令
 
